@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>漢文句法でGO！- Modern Vertical Edition -</title>
+    <style>
+        :root { 
+            /* デフォルトのカラー（メニュー用） */
+            --bg-start: #eae4d9; 
+            --bg-end: #dfd7c7; 
+            --accent-pink: #e5989b; 
+            --accent-blue: #7fa99b; 
+            --accent-orange: #e07a5f; 
+            --text-main: #4a4e69; 
+            --white: #ffffff; 
+        }
+        
+        body { 
+            /* 背景の切り替えを滑らかにする */
+            background: linear-gradient(135deg, var(--bg-start), var(--bg-end)); 
+            color: var(--text-main); 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", sans-serif;
+            text-align: center; 
+            margin: 0; 
+            height: 100vh;
+            overflow: hidden; 
+            transition: background 0.5s ease;
+        }
+
+        /* --- 各ステージ用の壁紙（背景）定義 --- */
+        body.stage-starter {
+            background: linear-gradient(135deg, #fceade, #f3d1bc); /* 練習：温かみのあるオレンジ */
+        }
+        body.stage-level1 {
+            background: linear-gradient(135deg, #e8f5e9, #c8e6c9); /* レベル1：爽やかなグリーン */
+        }
+        body.stage-level2 {
+            background: linear-gradient(135deg, #e3f2fd, #bbdefb); /* レベル2：落ち着いたブルー */
+        }
+        body.stage-final {
+            background: linear-gradient(135deg, #f3e5f5, #e1bee7); /* レベル3：緊張感のパープル */
+        }
+        
+        /* タイトル画面 */
+        #start-screen { 
+            position: fixed; inset: 0; 
+            background: linear-gradient(135deg, #f4f1de, #e07a5f); 
+            z-index: 100; display: flex; flex-direction: column; justify-content: center; align-items: center; 
+        }
+        .title-logo { 
+            font-size: 3rem; font-weight: 800; color: var(--white); letter-spacing: 0.1em;
+            text-shadow: 0 4px 10px rgba(0,0,0,0.15); margin-bottom: 30px; 
+        }
+        .mode-btn { 
+            width: 300px; padding: 15px; margin: 8px; font-size: 1.1rem; font-weight: 600;
+            background: rgba(255, 255, 255, 0.9); color: #e07a5f; border: none; border-radius: 50px; 
+            cursor: pointer; transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        .mode-btn:hover { 
+            background: var(--white); color: #c96449; transform: translateY(-3px); 
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1); 
+        }
+        .mode-btn.starter {
+            background: #fdf2e9; color: #d96a43; border: 2px solid #e07a5f;
+        }
+
+        /* ゲームメイン画面 */
+        #game-container { 
+            max-width: 750px; margin: 0 auto; height: 100vh; 
+            display: flex; flex-direction: column; justify-content: center; visibility: hidden; 
+        }
+        
+        #back-btn { 
+            position: absolute; top: 25px; right: 25px; padding: 8px 18px; 
+            background: rgba(255, 255, 255, 0.5); color: var(--text-main); border: 1.5px solid var(--text-main); 
+            border-radius: 30px; cursor: pointer; font-size: 0.9rem; font-weight: 500; transition: 0.2s; 
+        }
+        #back-btn:hover { background: var(--text-main); color: var(--white); }
+
+        #skip-btn {
+            position: absolute; top: 25px; left: 25px; padding: 8px 18px; 
+            background: rgba(255, 255, 255, 0.6); color: var(--text-main); border: 1.5px solid transparent;
+            border-radius: 30px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.2s;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        #skip-btn:hover:not(:disabled) { background: var(--white); transform: translateY(-1px); box-shadow: 0 4px 8px rgba(0,0,0,0.08); }
+        #skip-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+        
+        #life-container {
+            font-size: 1.5rem; letter-spacing: 5px; margin-bottom: 10px; color: var(--accent-pink);
+            font-weight: bold;
+        }
+
+        #timer-bar { width: 60%; height: 6px; background: rgba(0,0,0,0.05); border-radius: 10px; margin: 10px auto 30px; overflow: hidden; }
+        #timer-fill { width: 100%; height: 100%; background: var(--text-main); transition: linear; }
+        
+        #chara-stage { position: relative; margin-bottom: 25px; }
+        #chara-body { font-size: 3.5rem; font-weight: 300; letter-spacing: -2px; color: var(--text-main); display: inline-block; transition: 0.3s; }
+        .chara-bubble { 
+            font-size: 0.85rem; background: var(--white); padding: 6px 14px; border-radius: 30px; 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05); display: inline-block; margin-left: 15px; vertical-align: middle; 
+        }
+
+        /* 漢文ボックス */
+        #kanbun-box { 
+            background: var(--white); width: 80%; height: 220px; align-self: center; padding: 25px 20px; border-radius: 24px; 
+            font-size: 3.2rem; font-weight: 700; margin-bottom: 40px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.03);
+            writing-mode: vertical-rl;
+            text-orientation: upright;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        #kanbun-box sub, .modal-q sub, #result-modal sub {
+            font-size: 1.1rem; 
+            font-weight: 500;
+            vertical-align: sub;
+            margin-top: 1.8rem; 
+            margin-right: -0.8rem;
+            color: #d66853; 
+        }
+
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 80%; align-self: center; }
+        .opt-btn { 
+            padding: 22px; font-size: 1rem; font-weight: 500; background: var(--white); 
+            border: 1px solid transparent; border-radius: 16px; cursor: pointer; color: var(--text-main);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.02); transition: all 0.2s;
+        }
+        .opt-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.06); border-color: var(--text-main); }
+
+        #overlay { 
+            position: fixed; inset: 0; pointer-events: none; display: flex; justify-content: center; 
+            align-items: center; font-size: 6rem; font-weight: 700; opacity: 0; z-index: 50; transition: 0.2s; 
+        }
+
+        /* モーダル */
+        .custom-modal {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.4); 
+            display: flex; justify-content: center; align-items: center; z-index: 200;
+            opacity: 0; pointer-events: none; transition: 0.3s;
+        }
+        .custom-modal.show { opacity: 1; pointer-events: auto; }
+        
+        .modal-content {
+            background: var(--white); width: 85%; max-width: 450px; padding: 35px 25px; border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15); text-align: center;
+        }
+        .modal-title { font-size: 1.1rem; font-weight: 700; color: var(--accent-pink); margin-bottom: 15px; }
+        
+        .modal-q-box { height: 140px; display: flex; justify-content: center; align-items: center; margin-bottom: 15px; }
+        .modal-q { font-size: 2.5rem; font-weight: 700; writing-mode: vertical-rl; text-orientation: upright; }
+        
+        .modal-a { font-size: 1.3rem; font-weight: 700; color: #e07a5f; margin-bottom: 20px; }
+        .modal-text { font-size: 0.95rem; line-height: 1.6; color: #666; margin-bottom: 25px; text-align: left; background: #fdfbf7; padding: 15px; border-radius: 12px; }
+        
+        .modal-btn {
+            padding: 12px 35px; font-size: 1rem; font-weight: 600; background: var(--text-main); color: var(--white);
+            border: none; border-radius: 30px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.1); transition: 0.2s;
+        }
+        .modal-btn:hover { opacity: 0.9; }
+
+        .res-score { font-size: 2rem; font-weight: 800; color: var(--text-main); margin: 20px 0; }
+        .res-comment { font-size: 1rem; color: #666; margin-bottom: 30px; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+<div id="start-screen">
+    <div class="title-logo">KANBUN GO</div>
+    <button class="mode-btn starter" onclick="startGame('starter')">🔰 Starter : 練習 (20問・ライフ無限)</button>
+    <button class="mode-btn" onclick="startGame('level1')">Level 1 : 入門 20問</button>
+    <button class="mode-btn" onclick="startGame('level2')">Level 2 : 中級 20問</button>
+    <button class="mode-btn" onclick="startGame('final')">Level 3 : 上級 20問</button>
+</div>
+
+<div id="game-container">
+    <button id="skip-btn" onclick="skipQuestion()">skip (2) ➔</button>
+    <button id="back-btn" onclick="exitToMenu()">quit</button>
+    
+    <div id="life-container">♥♥♥</div>
+    <div id="chara-stage">
+        <span id="chara-body">-- . --</span>
+        <div class="chara-bubble" id="chara-msg">ready</div>
+    </div>
+    <div id="timer-bar"><div id="timer-fill"></div></div>
+    <div id="kanbun-box">...</div>
+    <div class="options-grid" id="options"></div>
+</div>
+
+<div id="overlay"></div>
+
+<!-- 解説用モーダル -->
+<div id="explain-modal" class="custom-modal">
+    <div class="modal-content">
+        <div class="modal-title">Review / 正解はこちら</div>
+        <div class="modal-q-box"><div class="modal-q" id="m-q">未</div></div>
+        <div class="modal-a" id="m-a">いまだ〜ず</div>
+        <div class="modal-text" id="m-text">解説テキスト</div>
+        <button class="modal-btn" onclick="closeModal()">Next</button>
+    </div>
+</div>
+
+<!-- 結果発表用モーダル -->
+<div id="result-modal" class="custom-modal">
+    <div class="modal-content">
+        <div class="modal-title" id="res-title">Result</div>
+        <div class="res-score" id="res-score">0 / 20</div>
+        <div class="res-comment" id="res-comment">お疲れ様でした！</div>
+        <button class="modal-btn" onclick="exitToMenu()">Menu</button>
+    </div>
+</div>
+
+<script>
+const quizMaster = {
+    'starter': [
+        {q:"未", a:"いまだ〜ず", opts:["いまだ〜ず","まさに〜せんとす","よろしく〜べし","あに〜ならんや"], note:"「まだ〜しない」という過去から現在にかけての否定（未完了）を表す再読文字です。ひらがなで「ず」と書き下します。"},
+        {q:"将", a:"まさに〜せんとす", opts:["まさに〜せんとす","かつて〜","いまだ〜ず","しばらく〜"], note:"「今にも〜しようとする」「〜するつもりだ」という、近い未来の予定や強い意志を表す再読文字です。"},
+        {q:"且", a:"まさに〜せんとす", opts:["まさに〜せんとす","かつ〜","しばらく〜","もし〜"], note:"「将」と同じく「今にも〜しようとする」という意味を持つ再読文字です。「且（かつ）ツ」と混同しないように注意！"},
+        {q:"当", a:"まさに〜べし", opts:["まさに〜べし","いまだ〜ず","あに〜ならんや","〜ごとし"], note:"「（当然）〜すべきだ」「〜するのがよい」という意味を表す再読文字です。当然の義務を示します。"},
+        {q:"応", a:"まさに〜べし", opts:["まさに〜べし","まさに〜せんとす","よろしく〜べし","あに〜"], note:"「（きっと）〜だろう」という強い推量、または「当然〜すべきだ」という意味を持つ再読文字です。"},
+        {q:"宜", a:"よろしく〜べし", opts:["よろしく〜べし","まさに〜べし","すべからく〜べし","〜すべし"], note:"「〜するのが適当だ」「〜するのがよい」という意味の再読文字です。「よろしく」という読み方が特徴的。"},
+        {q:"須", a:"すべからく〜べし", opts:["すべからく〜べし","よろしく〜べし","まさに〜べし","あに〜"], note:"「ぜひ〜する必要がある」という意味の再読文字です。「すべからく（当然）」と読みます。"},
+        {q:"猶", a:"なお〜ごとし", opts:["なお〜ごとし","ようやく〜","もし〜ならば","およそ〜"], note:"「ちょうど〜のようだ」と、比喩（たとえ）を表す再読文字です。"},
+        {q:"盍", a:"なんぞ〜ざる", opts:["なんぞ〜ざる","いづくんぞ","なにをか","あに〜ならんや"], note:"「何不」が1文字になった漢字で、「どうして〜しないのか、すればよいのに」と提案や催促を表します。"},
+        {q:"不<sub>レ</sub>能", a:"〜できない", opts:["〜できない","〜せずにはいられない","〜するな","〜すべきでない"], note:"「あた hazards」と読み、能力や状況的に「〜することができない（不可能）」を表します。"},
+        {q:"不<sub>レ</sub>敢", a:"しいて〜しない", opts:["しいて〜しない","決して〜しない","〜できない","〜する必要はない"], note:"「あへて〜ず」と読み、「無理には〜しない、自分から進んで〜しようとはしない」という意味になります。"},
+        {q:"不<sub>レ</sub>必", a:"必ずしも〜とは限らない", opts:["必ずしも〜とは限らない","決して〜しない","〜する必要はない","必ず〜しない"], note:"部分否定の代表格。「必ずしも〜ず」と読み、「100%そうとは限らない」という意味になります。"},
+        {q:"不<sub>レ</sub>常", a:"いつも〜とは限らない", opts:["いつも〜とは限らない","一度も〜ない","ずっと〜ない","時々〜する"], note:"部分否定です。「つねには〜ず」と読み、「いつも〜するわけではない」という意味になります。"},
+        {q:"不<sub>レ</sub>倶", a:"二人とも〜とは限らない", opts:["二人とも〜とは限らない","一緒に〜しない","決して〜しない","〜できない"], note:"部分否定です。「ともには〜ず」と読み、「両方とも〜というわけではない（片方は違う）」となります。"},
+        {q:"不<sub>レ</sub>復", a:"二度と〜しない", opts:["二度と〜しない","まだ〜しない","ずっと〜しない","再び〜する"], note:"返り点がない通常の「また〜ず」は「もう二度と〜しない（強い否定）」になります。"},
+        {q:"敢<sub>テ</sub>〜セ<sub>ズ</sub>", a:"しいて〜しない", opts:["しいて〜しない","決して〜しない","〜できない","〜しないほうがよい"], note:"「不敢」と同じ語順展開です。「あへて〜ず」と読み、無理にその行動を起こさないニュアンスです。"},
+        {q:"白文の読み方", a:"訓読", opts:["訓読","音読","朗読","漢読"], note:"漢字だけの「白文」に、送り仮名や返り点（訓点）をつけて日本語の順序で読むことを「訓読（くんどく）」と言います。"},
+        {q:"レ点", a:"下から一字戻る", opts:["下から一字戻る","上に戻る","飛ばして読む","二字戻る"], note:"漢字の左下に付き、すぐ下の文字を読んだあと、すぐ上の文字に1字だけ戻って読みます。"},
+        {q:"一二点", a:"二から一へ戻る", opts:["二から一へ戻る","一から二へ進む","一を飛ばす","二を先に読む"], note:"2字以上離れた文字に戻る時に使います。必ず「一の付いた文字」を先に読み、その actor「二の付いた文字」へ戻ります。"},
+        {q:"置き字", a:"読まない漢字", opts:["読まない漢字","必ず読む字","強調する字","ひらがなにする字"], note:"「面」「於」「焉」など、訓読するときには声に出して読まない漢字のことです。"}
+    ],
+    'level1': [], 
+    'level2': [
+        {q:"何ゾ", a:"なんぞ (どうして)", opts:["なんぞ (どうして)","いづくんぞ","なにをか","どこにか"], note:"疑問・反語を表す基本の副詞です。"},
+        {q:"安クンゾ", a:"いづくんぞ (どうして)", opts:["いづくんぞ (どうして)","なんぞ","そこにか","いづれか"], note:"「何ぞ」よりも強いニュアンスで「どうして〜か」と問いかける表現です。"},
+        {q:"孰カ", a:"いづれか (どちらが)", opts:["いづれか (どちらが)","だれが","なにを","いつ"], note:"複数の選択肢の中から「どちらが〜か」と選択を求める疑問表現です。"},
+        {q:"使<sub>A</sub>B", a:"AにBさせる", opts:["AにBさせる","AがBされる","AはBに似ている","AがBを欲しがる"], note:"使役の基本形。「AをしてB（せ）しむ」と読み、Aに行為をさせる意味になります。"},
+        {q:"令<sub>A</sub>B", a:"AにBさせる", opts:["AにBさせる","AがBされる","AにBを教える","AがBを命令する"], note:"「使」と同様に使役を表します。公式な命令や指示のニュアンスが含まれます。"},
+        {q:"教<sub>A</sub>B", a:"AにBさせる", opts:["AにBさせる","AにBを教える","AがBを習う","AはBより賢い"], note:"使役句法では「AをしてB（せ）しむ」と読み、「〜させる」の意味になります。"},
+        {q:"見<sub>A</sub>", a:"Aされる", opts:["Aされる","Aさせる","Aを見る","Aが見える"], note:"受動（受け身）を表す漢字です。「A（る／ら）る」と読みます。"},
+        {q:"被<sub>A</sub>", a:"Aされる", opts:["Aされる","Aさせる","Aをこうむる","Aを隠す"], note:"「被」も受動（受け身）を表します。嫌なことを「〜される」というニュアンスが多いです。"},
+        {q:"為<sub>A</sub>所<sub>B</sub>", a:"AにBされる", opts:["AにBされる","AのためにBする","AがBを作る","AはBの所に行く"], note:"受動の最重要重要句法。「AのBする所と為（な）る」と読みます。試験超頻出！"},
+        {q:"如クAニ", a:"Aに及ばない", opts:["Aに及ばない","Aのようだ","Aと同じだ","Aに行かない"], note:"比較・選択の否定表現。「Aに如（し）かず」と読み、「Aに及ばない」という意味になります。"},
+        {q:"若クAニ", a:"Aに及ばない", opts:["Aに及ばない","Aのようだ","Aをもしもし","Aもしもし"], note:"「如かず」と全く同じで、「Aに若（し）かず」と読みます。"},
+        {q:"不<sub>レ</sub>可<sub>レ</sub>不〜", a:"〜しなければならない", opts:["〜しなければならない","〜してはいけない","〜できないはずがない","〜しないほうがよい"], note:"二重否定。「〜せざるべからず」と読み、強い義務を表します。"},
+        {q:"無<sub>レ</sub>不〜", a:"〜しないものはない", opts:["〜しないものはない","〜してはいけない","〜がないわけではない","〜する必要はない"], note:"二重否定。「〜せざるはなし」と読み、「すべて〜する」という強い全肯定を表します。"},
+        {q:"非<sub>レ</sub>不〜", a:"〜しないわけではない", opts:["〜しないわけではない","〜してはいけない","〜はいない","〜ではない"], note:"二重否定。「〜せざるに非（あら）ず」と読み、「実際は〜している」という肯定です。"},
+        {q:"唯<sub>A</sub>ニ耳", a:"ただAだけだ", opts:["ただAだけだ","Aこそ耳だ","Aを聞くだけだ","もしAならば"], note:"限定の句法です。「ただAなるみ（〜だけだ）」と言い切る表現です。"},
+        {q:"独リAノミナラズ", a:"ただAだけではない", opts:["ただAだけではない","一人でAをしない","Aは独身ではない","Aだけが特別だ"], note:"累加（追加）の句法です。「単にAだけではなく、さらに〜だ」という意味です。"},
+        {q:"何ヲカAン", a:"何をAしようか、いやしない", opts:["何をAしようか、いやしない","何がAなのか","いつAするのか","どうやってAするのか"], note:"反語の形です。「ヤ」が省略されても「いや、何もAしない」と強く否定します。"},
+        {q:"焉ゾ〜ンヤ", a:"どうして〜か、いや〜ない", opts:["どうして〜か、いや〜ない","どこに〜か","いつ〜か","なんと〜なことか"], note:"強力な反語表現です。「いづくんぞ〜んや」と読みます。"},
+        {q:"誰カ〜ンヤ", a:"誰が〜か、いや誰も〜ない", opts:["誰が〜か、いや誰も〜ない","誰が〜するのか","誰の〜なのか","誰でも〜する"], note:"人に対する反語です。「一体誰が〜するだろうか、いや誰も〜しない」となります。"},
+        {q:"豈ニ〜ンヤ", a:"どうして〜だろうか、いや〜ない", opts:["どうして〜か、いや〜ない","もし〜ならば","なんと〜だろう","決して〜ない"], note:"「豈」は反語のサイン。「あに〜せんや」と読み、強い主張を含みます。"}
+    ],
+    'final': [
+        {q:"何精度", a:"いかばかり (どうであるか)", opts:["いかばかり (どうであるか)","いかんぞ","なにより","いかん"], note:"状態や結果を尋ねる疑問です。「いかほどか」「どうであるか」を表します。"},
+        {q:"如何", a:"いかん (どうしたらよいか)", opts:["いかん (どうしたらよいか)","いかばかり","なにより","どうして"], note:"処置や手段を尋ねる表現です。「如何せん」で「どうしようもない」という反語にもなります。"},
+        {q:"何以", a:"なにをもって (どうして)", opts:["なにをもって (どうして)","なにより","なにを","いつ"], note:"理由や手段を問う表現です。「何を以（も）ってか〜」で「どういう理由で」となります。"},
+        {q:"何ヲ回テカ", a:"どうして〜か", opts:["どうして〜か","何を使って〜か","いつ〜か","どこで〜か"], note:"原因・理由を尋ねる「なぜ〜なのか」という意味になります。"},
+        {q:"Practical 用法", a:"〜だろうか (推量)", opts:["〜だろうか (推量)","それ〜せよ","その〜は","決して〜ない"], note:"文末が「か」や「や」のとき、「其れ〜か」は「いったい〜だろうか」という推量になります。"},
+        {q:"局レ〜セヨ", a:"〜しなさい (命令)", opts:["〜しなさい (命令)","〜だろうか","たぶん〜だ","そのように"], note:"文末が命令形のとき、「其れ〜せよ」は「どうぞ〜しなさい」という強い勧め・命令になります。"},
+        {q:"況ンヤ〜ヲ", a:"まして〜はなおさらだ", opts:["まして〜はなおさらだ","状況は〜だ","もし〜ならば","〜のおかげで"], note:"抑揚句法。「Aすら〜、況（いわ）んやBをや」の形で、「ましてBはなおさら〜だ」となります。"},
+        {q:"且ツA且ツB", a:"AでありかつBである", opts:["AでありかつBである","AかBかどちらか","AしてからBする","AはBに勝る"], note:"並列・同時進行を表します。「Aしながら、同時にBもする」という意味です。"},
+        {q:"未ダ幾モナラズシテ", a:"まもなく", opts:["まもなく","まだいくらでもない","いつまでたっても","いくらなんでも"], note:"「いまだいくらもならずして」と読み、「まもなく」「すぐに」という意味になる重要慣用句です。"},
+        {q:"〜ヲ遺レリ", a:"〜を忘れた", opts:["〜を忘れた","〜をのこした","〜を贈った","〜を失った"], note:"「遺（わす）る」と読み、置き忘れること、記憶から失うことを意味します。"},
+        {q:"縦ヒ〜トモ", a:"たとえ〜であっても", opts:["たとえ〜であっても","ほしいままに〜する","縦に〜する","〜のおかげで"], note:"仮定の譲歩表現。「縦（たと）ひ〜とも」と読み、「仮に〜だとしても」という意味になります。"},
+        {q:"寧ロ〜トモ", a:"むしろ〜であっても", opts:["むしろ〜であっても","丁寧に〜する","安らかに〜する","〜しないほうがよい"], note:"選択・願望の表現。「寧（むし）ろ〜とも」と読み、「いっそ〜だとしても構わない」という強い決意です。"},
+        {q:"与其A寧B", a:"AよりはむしろBがよい", opts:["AよりはむしろBがよい","AとBを与える","AもBも同じだ","AはBに似ている"], note:"比較・選択の重要句法。「Aするくらいなら、むしろBするほうがマシだ」という意味になります。"},
+        {q:"不<sub>レ</sub>敢不〜", a:"しいて〜しないわけにはいかない", opts:["しいて〜しないわけにはいかない","決して〜しない","〜できない","〜する必要はない"], note:"二重否定の応用。「どうしても〜しなければならない」という強い義務・心理的強制を表します。"},
+        {q:"固ヨリ〜", a:"もともと〜だ", opts:["もともと〜だ","固く〜する","絶対に〜ない","〜のせいで"], note:"「固（もと）より」と読み、「言うまでもなく最初から」「当然〜だ」という意味を表します。"},
+        {q:"蓋シ〜", a:"思うに〜だ", opts:["思うに〜だ","蓋をする","たぶん〜だ","決して〜ない"], note:"文頭に置かれる「蓋（けだ）し」は、「考えてみるに」「おそらく〜だろう」という意味の副詞です。"},
+        {q:"抑々〜", a:"そもそも〜だ", opts:["そもそも〜だ","抑えて〜する","あるいは〜","それとも〜"], note:"「抑（そもそも）〜」は、根本的な疑問を投げかけるときなどの接続詞・副詞です。"},
+        {q:"庶幾ハクハ", a:"どうか〜させてほしい", opts:["どうか〜させてほしい","たぶん〜だろう","ほとんど〜だ","〜に近い"], note:"願望を表す副詞。「庶幾（こひねが）はくは」と読み、「どうか〜させてください」という意味になります。"},
+        {q:"已ニ〜", a:"すでに〜だ / 〜してしまった", opts:["すでに〜だ / 〜してしまった","止める","〜だけだ","〜すぎる"], note:"完了・過去を表す副詞です。「已（すで）に〜」と読みます。"},
+        {q:"〜耳", a:"〜だけだ (限定)", opts:["〜だけだ (限定)","〜の耳","〜を聞く","〜にすぎない"], note:"文末に置かれる「耳（のみ）」は、「ただ〜にすぎない」という強い限定・断定を表します。"}
+    ]
+};
+quizMaster['level1'] = [...quizMaster['starter']];
+
+let currentMode = 'level1';
+let currentSet = [];
+let qIdx = 0;
+let lives = 3; 
+let correctCount = 0; 
+let skipCount = 2; 
+let timer;
+let currentLimit = 7000; 
+let audioCtx = null;
+
+// 【アップデート】はっきり分かりやすい「ピンポン」「ぶぶー」の効果音
+function playSound(type) {
+    try {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+        
+        const now = audioCtx.currentTime;
+        
+        if (type === 'correct') {
+            // ピンポン♪ (高い2和音)
+            const osc1 = audioCtx.createOscillator();
+            const osc2 = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc1.connect(gain);
+            osc2.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc1.type = 'sine';
+            osc2.type = 'sine';
+            
+            // 1音目（ピン）
+            osc1.frequency.setValueAtTime(659.25, now); // E5
+            osc2.frequency.setValueAtTime(830.61, now); // G#5
+            
+            // 2音目（ポン）
+            osc1.frequency.setValueAtTime(523.25, now + 0.12); // C5
+            osc2.frequency.setValueAtTime(659.25, now + 0.12); // E5
+            
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.setValueAtTime(0.2, now + 0.12);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+            
+            osc1.start(now);
+            osc2.start(now);
+            osc1.stop(now + 0.5);
+            osc2.stop(now + 0.5);
+            
+        } else if (type === 'failed' || type === 'timeout') {
+            // ぶぶー (低い濁った2音)
+            const osc1 = audioCtx.createOscillator();
+            const osc2 = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc1.connect(gain);
+            osc2.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc1.type = 'sawtooth'; // ぶぶー感を出すために少しギザギザした波形
+            osc2.type = 'sawtooth';
+            
+            osc1.frequency.setValueAtTime(140.00, now); 
+            osc2.frequency.setValueAtTime(143.00, now); // わずかにずらして唸りを生む
+            
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.linearRampToValueAtTime(0.15, now + 0.25);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            
+            osc1.start(now);
+            osc2.start(now);
+            osc1.stop(now + 0.35);
+            osc2.stop(now + 0.35);
+            
+        } else if (type === 'skip') {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(350.00, now);
+            osc.frequency.exponentialRampToValueAtTime(450.00, now + 0.1);
+            gain.gain.setValueAtTime(0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            osc.start(now);
+            osc.stop(now + 0.15);
+        }
+    } catch (e) {
+        console.log("Audio Error:", e);
+    }
+}
+
+function startGame(mode) {
+    currentMode = mode;
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    
+    // 【アップデート】ステージに応じたクラスをbodyに付与して壁紙を変更
+    document.body.className = ''; // 一旦リセット
+    document.body.classList.add('stage-' + mode);
+    
+    if (mode === 'starter') {
+        currentLimit = 30000; 
+    } else if (mode === 'level1') {
+        currentLimit = 7000;  
+    } else if (mode === 'level2') {
+        currentLimit = 30000; 
+    } else if (mode === 'final') {
+        currentLimit = 35000; 
+    }
+
+    document.getElementById('start-screen').style.display = 'none';
+    document.getElementById('game-container').style.visibility = 'visible';
+    currentSet = [...quizMaster[mode]].sort(() => Math.random() - 0.5).slice(0, 20);
+    qIdx = 0;
+    lives = 3;
+    correctCount = 0;
+    skipCount = 2; 
+    
+    updateLifeDisplay();
+    updateSkipButtonDisplay();
+    render();
+}
+
+function exitToMenu() {
+    clearTimeout(timer);
+    document.body.className = ''; // 壁紙をメニューのデフォルトに戻す
+    document.getElementById('start-screen').style.display = 'flex';
+    document.getElementById('game-container').style.visibility = 'hidden';
+    document.getElementById('explain-modal').classList.remove('show');
+    document.getElementById('result-modal').classList.remove('show');
+}
+
+function updateLifeDisplay() {
+    const el = document.getElementById('life-container');
+    if (currentMode === 'starter') {
+        el.innerText = "∞ 練習モード";
+        el.style.color = "var(--accent-orange)";
+        return;
+    }
+    
+    el.style.color = "var(--accent-pink)";
+    let lifeStr = "";
+    for(let i=0; i<3; i++) {
+        lifeStr += (i < lives) ? "♥" : "♡";
+    }
+    el.innerText = lifeStr;
+}
+
+function updateSkipButtonDisplay() {
+    const skipBtn = document.getElementById('skip-btn');
+    skipBtn.innerText = `skip (${skipCount}) ➔`;
+    skipBtn.disabled = (skipCount <= 0);
+}
+
+function render() {
+    if (currentMode !== 'starter' && lives <= 0) {
+        document.getElementById('chara-body').innerText = "x . x";
+        document.getElementById('chara-msg').innerText = "Game Over";
+        showResult(false);
+        return;
+    }
+    
+    if (qIdx >= currentSet.length) {
+        document.getElementById('chara-body').innerText = "✦‿✦";
+        document.getElementById('chara-msg').innerText = "Finish !!";
+        showResult(true);
+        return;
+    }
+
+    const data = currentSet[qIdx];
+    document.getElementById('kanbun-box').innerHTML = data.q;
+    document.getElementById('chara-body').innerText = "-- . --";
+    document.getElementById('chara-msg').innerText = "Q. " + (qIdx + 1) + " / 20";
+    
+    const optsArea = document.getElementById('options');
+    optsArea.innerHTML = "";
+    [...data.opts].sort(() => Math.random() - 0.5).forEach(o => {
+        const b = document.createElement('button');
+        b.className = 'opt-btn';
+        b.innerText = o;
+        b.onclick = () => judge(o === data.a, false);
+        optsArea.appendChild(b);
+    });
+    startTimer();
+}
+
+function startTimer() {
+    const bar = document.getElementById('timer-fill');
+    bar.style.transition = 'none';
+    bar.style.width = '100%';
+    setTimeout(() => {
+        bar.style.transition = `width ${currentLimit}ms linear`;
+        bar.style.width = '0%';
+    }, 10);
+    clearTimeout(timer);
+    timer = setTimeout(() => judge(false, true), currentLimit);
+}
+
+function judge(isCorrect, isTimeout = false) {
+    clearTimeout(timer);
+    const overlay = document.getElementById('overlay');
+    const chara = document.getElementById('chara-body');
+    const msg = document.getElementById('chara-msg');
+    const data = currentSet[qIdx];
+    
+    if (isCorrect) {
+        playSound('correct'); // ピンポン♪
+        overlay.innerText = "✓";
+        overlay.style.color = "#2a9d8f";
+        chara.style.color = "#2a9d8f";
+        chara.innerText = "ˆ‿ˆ";
+        msg.innerText = "good";
+        correctCount++;
+        
+        qIdx++; 
+        overlay.style.opacity = "1";
+        setTimeout(() => { 
+            overlay.style.opacity = "0"; 
+            chara.style.color = "var(--text-main)"; 
+            render(); 
+        }, 800);
+    } else {
+        if(isTimeout) {
+            playSound('timeout'); // ぶぶー
+            msg.innerText = "time up";
+        } else {
+            playSound('failed');  // ぶぶー
+            msg.innerText = "failed";
+        }
+        
+        overlay.innerText = "✗";
+        overlay.style.color = "var(--accent-pink)";
+        chara.style.color = "var(--accent-pink)";
+        chara.innerText = "﹛.﹜";
+        
+        if (currentMode !== 'starter') {
+            lives--;
+            updateLifeDisplay();
+        }
+        
+        overlay.style.opacity = "1";
+        setTimeout(() => { 
+            overlay.style.opacity = "0"; 
+            chara.style.color = "var(--text-main)"; 
+            showModal(data); 
+        }, 800);
+    }
+}
+
+function skipQuestion() {
+    if (skipCount <= 0) return; 
+
+    clearTimeout(timer);
+    playSound('skip'); 
+    skipCount--; 
+    updateSkipButtonDisplay();
+
+    const overlay = document.getElementById('overlay');
+    const chara = document.getElementById('chara-body');
+    const msg = document.getElementById('chara-msg');
+    
+    overlay.innerText = "➔";
+    overlay.style.color = "var(--text-main)";
+    chara.innerText = "•ิ_•ิ";
+    msg.innerText = "skipped";
+    
+    qIdx++; 
+    overlay.style.opacity = "0.6";
+    
+    setTimeout(() => { 
+        overlay.style.opacity = "0"; 
+        render(); 
+    }, 500);
+}
+
+function showModal(data) {
+    document.getElementById('m-q').innerHTML = data.q;
+    document.getElementById('m-a').innerText = "正解： " + data.a;
+    document.getElementById('m-text').innerText = data.note || "解説は登録されていません。";
+    document.getElementById('explain-modal').classList.add('show');
+}
+
+function closeModal() {
+    document.getElementById('explain-modal').classList.remove('show');
+    qIdx++; 
+    render();
+}
+
+function showResult(isClear) {
+    clearTimeout(timer);
+    const titleEl = document.getElementById('res-title');
+    const scoreEl = document.getElementById('res-score');
+    const commentEl = document.getElementById('res-comment');
+    
+    if(currentMode === 'starter') {
+        titleEl.innerText = "🎉 練習お疲れ様でした！";
+        titleEl.style.color = "var(--accent-orange)";
+        commentEl.innerText = "20問すべて解ききりましたね！この調子でライフ制限のある本番モードにも挑戦してみましょう！";
+    } else if(isClear) {
+        titleEl.innerText = "🏆 Game Clear !!";
+        titleEl.style.color = "#2a9d8f";
+        commentEl.innerText = "素晴らしい！この難易度をクリアできれば大したものです！次のレベルもこの調子でいきましょう！";
+    } else {
+        titleEl.innerText = "👻 Game Over";
+        titleEl.style.color = "var(--accent-pink)";
+        commentEl.innerText = "おっと、ライフがなくなってしまいました。解説を読み直して、もう一度チャレンジです！";
+    }
+    
+    scoreEl.innerText = `成績: 20問中 ${correctCount}問 正解`;
+    document.getElementById('result-modal').classList.add('show');
+}
+</script>
+</body>
+</html>
